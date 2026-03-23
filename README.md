@@ -159,7 +159,7 @@ This tool is built for **educational purposes only** as part of an MBA Business 
 
 ---
 
-## 🙏 Acknowledgements
+## Acknowledgements
 
 - [SEC EDGAR](https://www.sec.gov/edgar) for providing free access to financial filings
 - [Google Gemini](https://aistudio.google.com) for LLM and embedding APIs
