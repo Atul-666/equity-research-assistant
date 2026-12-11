@@ -1,177 +1,127 @@
-import json
-import os
-import time
-from dotenv import load_dotenv
-import chromadb
-from google import genai
+"""Step 3: an agent that researches a company in four steps and writes a report.
 
-load_dotenv()
-
-chroma_client = chromadb.PersistentClient(path="./chroma_db")
-gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-
-
-# ── TOOLS ─────────────────────────────────────────
-def search_filing(query, ticker="AAPL"):
-    """Tool 1: Search the 10-K filing for relevant information"""
-    
-    time.sleep(2)
-    
-    result = gemini_client.models.embed_content(
-        model="models/gemini-embedding-001",
-        contents=[query]
-    )
-    question_embedding = result.embeddings[0].values
-    
-    collection = chroma_client.get_collection(f"{ticker}_10k")
-    results = collection.query(
-        query_embeddings=[question_embedding],
-        n_results=4
-    )
-    
-    chunks = results['documents'][0]
-    return "\n\n".join(chunks)
-
-
-def calculate_metrics(revenue, net_income, prev_revenue=None):
-    """Tool 2: Calculate key financial metrics"""
-    
-    metrics = {}
-    
-    # Profit margin
-    if revenue and net_income:
-        metrics['profit_margin'] = round((net_income / revenue) * 100, 2)
-    
-    # Revenue growth
-    if prev_revenue and revenue:
-        metrics['revenue_growth'] = round(((revenue - prev_revenue) / prev_revenue) * 100, 2)
-    
-    return metrics
-
-
-def generate_report_section(section_name, context, ticker):
-    """Tool 3: Generate a specific section of the analyst report"""
-    
-    time.sleep(3)
-    
-    prompts = {
-        "business_overview": f"""Based on this 10-K data, write a 3-4 sentence professional 
-        business overview of {ticker}. Focus on what the company does and its market position.
-        Data: {context}""",
-        
-        "financial_performance": f"""Based on this 10-K data, write a 3-4 sentence analysis 
-        of {ticker}'s financial performance. Include specific revenue numbers and growth rates.
-        Data: {context}""",
-        
-        "risk_assessment": f"""Based on this 10-K data, write a 3-4 sentence risk assessment 
-        for {ticker}. Highlight the top 3 risks an investor should know.
-        Data: {context}""",
-        
-        "investment_recommendation": f"""Based on this 10-K data, provide a professional 
-        buy/hold/sell recommendation for {ticker} with 3 clear reasons.
-        Data: {context}"""
-    }
-    
-    response = gemini_client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompts[section_name]
-    )
-    
-    return response.text
-
-
-# ── AGENT ─────────────────────────────────────────
-def run_agent(ticker, company_name):
-    """
-    Agentic loop - autonomously researches and generates full analyst report
-    """
-    
-    print(f"\n{'='*60}")
-    print(f"EQUITY RESEARCH AGENT - {company_name} ({ticker})")
-    print('='*60)
-    print("Agent starting autonomous research...\n")
-    
-    report = {}
-    
-    # Step 1: Business Overview
-    print("📊 Step 1/4: Researching business overview...")
-    business_data = search_filing("business segments products services revenue streams", ticker)
-    report['business_overview'] = generate_report_section("business_overview", business_data, company_name)
-    print("  ✅ Done")
-    
-    # Step 2: Financial Performance
-    print("💰 Step 2/4: Analyzing financial performance...")
-    financial_data = search_filing("total revenue net income earnings profit growth fiscal year", ticker)
-    report['financial_performance'] = generate_report_section("financial_performance", financial_data, company_name)
-    print("  ✅ Done")
-    
-    # Step 3: Risk Assessment
-    print("⚠️  Step 3/4: Assessing risks...")
-    risk_data = search_filing("risk factors competition regulatory cybersecurity market", ticker)
-    report['risk_assessment'] = generate_report_section("risk_assessment", risk_data, company_name)
-    print("  ✅ Done")
-    
-    # Step 4: Investment Recommendation
-    print("🎯 Step 4/4: Generating investment recommendation...")
-    all_context = f"""
-    Business: {report['business_overview']}
-    Financials: {report['financial_performance']}
-    Risks: {report['risk_assessment']}
-    """
-    report['investment_recommendation'] = generate_report_section("investment_recommendation", all_context, company_name)
-    print("  ✅ Done")
-    
-    # Generate final report
-    final_report = format_report(report, company_name, ticker)
-    
-    # Save report
-    filename = f"{ticker}_analyst_report.txt"
-    with open(filename, "w", encoding="utf-8") as f:
-        f.write(final_report)
-    
-    print(f"\n✅ Report saved to {filename}")
-    print("\n" + final_report)
-    
-    return final_report
-
-
-def format_report(report, company_name, ticker):
-    """Format the final analyst report"""
-    
-    return f"""
-╔══════════════════════════════════════════════════════════════╗
-║         EQUITY RESEARCH REPORT - {ticker:<10}               ║
-║         AI-Powered Analysis | Source: SEC 10-K Filing        ║
-╚══════════════════════════════════════════════════════════════╝
-
-COMPANY: {company_name}
-TICKER:  {ticker}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-1. BUSINESS OVERVIEW
-━━━━━━━━━━━━━━━━━━━━
-{report['business_overview']}
-
-2. FINANCIAL PERFORMANCE
-━━━━━━━━━━━━━━━━━━━━━━━━
-{report['financial_performance']}
-
-3. RISK ASSESSMENT
-━━━━━━━━━━━━━━━━━━
-{report['risk_assessment']}
-
-4. INVESTMENT RECOMMENDATION
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-{report['investment_recommendation']}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-DISCLAIMER: This report is AI-generated from SEC filings for 
-educational purposes only. Not financial advice.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Usage:
+    python agent.py AAPL
 """
+import sys
+from datetime import date
+from pathlib import Path
+
+from config import COMPANIES, REPORT_DIR
+from rag import generate, retrieve_many
+
+DISCLAIMER = (
+    "AI-generated from SEC 10-K filings for educational purposes only. "
+    "Not financial advice. Verify every figure against the original filing."
+)
+
+TITLES = {
+    "business_overview": "1. Business Overview",
+    "financial_performance": "2. Financial Performance",
+    "risk_assessment": "3. Risk Assessment",
+    "investment_recommendation": "4. Investment Recommendation",
+}
+
+# Each section runs several searches so that related figures are not missed.
+# The old version used one query per section, which is why revenue was missing.
+RESEARCH = {
+    "business_overview": {
+        "queries": [
+            "business overview products and services",
+            "segments and geographic operating segments",
+        ],
+        "instruction": "Write a 3-4 sentence business overview: what the company does and its market position.",
+    },
+    "financial_performance": {
+        "queries": [
+            "total net sales revenue compared to prior year",
+            "net income operating income fiscal year results",
+            "gross margin percentage",
+        ],
+        "instruction": (
+            "Write a 3-4 sentence analysis of financial performance. Include total revenue, "
+            "net income and growth rates with fiscal years."
+        ),
+    },
+    "risk_assessment": {
+        "queries": [
+            "risk factors competition",
+            "cybersecurity and data privacy risks",
+            "regulatory legal and supply chain risks",
+        ],
+        "instruction": "Write a 3-4 sentence risk assessment naming the top three risks an investor should know.",
+    },
+}
 
 
-# ── Run the agent ──────────────────────────────────
+def _research_section(key, ticker, company, progress):
+    spec = RESEARCH[key]
+    excerpts = retrieve_many(ticker, spec["queries"], k=4)
+    context = "\n\n---\n\n".join(excerpts)
+    prompt = f"""You are a professional equity research analyst writing about {company} ({ticker}).
+Use ONLY the 10-K excerpts below. {spec['instruction']}
+If a figure is not in the excerpts, say it was not found in the retrieved text rather than estimating.
+
+10-K EXCERPTS:
+{context}
+"""
+    progress(f"  retrieved {len(excerpts)} excerpts, writing...")
+    return generate(prompt), excerpts
+
+
+def run_agent(ticker, progress=print):
+    """Run the four-step research loop and return a report dictionary."""
+    company, _ = COMPANIES[ticker]
+    sections, sources = {}, {}
+
+    for i, key in enumerate(["business_overview", "financial_performance", "risk_assessment"], 1):
+        progress(f"Step {i}/4: {TITLES[key][3:]}")
+        sections[key], sources[key] = _research_section(key, ticker, company, progress)
+
+    progress("Step 4/4: Investment recommendation")
+    summary = "\n\n".join(f"{TITLES[k]}\n{sections[k]}" for k in
+                          ["business_overview", "financial_performance", "risk_assessment"])
+    prompt = f"""Based on these sections of {company}'s 10-K analysis, give a Buy, Hold or Sell
+recommendation with three clear reasons. Then name one limitation of relying only on a 10-K.
+
+{summary}
+"""
+    sections["investment_recommendation"] = generate(prompt)
+
+    return {
+        "ticker": ticker,
+        "company": company,
+        "generated": date.today().isoformat(),
+        "sections": sections,
+        "sources": sources,
+    }
+
+
+def render_markdown(report):
+    lines = [
+        f"# Equity Research Report: {report['company']} ({report['ticker']})",
+        f"Generated {report['generated']} | Source: SEC 10-K filing",
+        "",
+    ]
+    for key, title in TITLES.items():
+        lines += [f"## {title}", "", report["sections"][key], ""]
+    lines += ["---", f"*{DISCLAIMER}*", ""]
+    return "\n".join(lines)
+
+
+def save_report(report):
+    Path(REPORT_DIR).mkdir(exist_ok=True)
+    path = Path(REPORT_DIR) / f"{report['ticker']}_report.md"
+    path.write_text(render_markdown(report), encoding="utf-8")
+    return path
+
+
 if __name__ == "__main__":
-    run_agent("AAPL", "Apple Inc.")
+    if len(sys.argv) < 2:
+        print(__doc__)
+        sys.exit(0)
+    t = sys.argv[1].upper()
+    report = run_agent(t)
+    path = save_report(report)
+    print(render_markdown(report))
+    print(f"Saved to {path}")

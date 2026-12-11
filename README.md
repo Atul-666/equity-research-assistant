@@ -1,166 +1,81 @@
-AI-Powered Equity Research Assistant
+# AI-Powered Equity Research Assistant
 
-> Autonomous equity research powered by RAG + Agentic AI | Source: SEC 10-K Filings
+An end-to-end pipeline that downloads SEC 10-K annual reports, indexes them for retrieval (RAG), and uses a four-step agent to write an analyst-style report with a Buy/Hold/Sell view. It runs in a Streamlit dashboard.
 
-![Python](https://img.shields.io/badge/Python-3.10+-blue)
-![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-red)
-![Gemini](https://img.shields.io/badge/Google-Gemini%20API-orange)
-![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector%20DB-green)
+Covered companies: Apple (AAPL), Microsoft (MSFT), Alphabet (GOOGL), Amazon (AMZN), Tesla (TSLA), Meta (META).
 
----
+## How it works
 
-## What It Does
-
-This tool automates the equity research workflow that analysts at investment banks perform manually. It fetches real SEC 10-K annual filings, semantically searches financial data using RAG, and autonomously generates professional Buy/Hold/Sell analyst reports — all via an interactive web dashboard.
-
-**Cuts research time from hours to minutes.**
-
----
-
-## Demo
-
-> Select a company → Click Generate Report → Get a full analyst report in minutes
-
-Supported companies: Apple (AAPL), Microsoft (MSFT), Google (GOOGL), Amazon (AMZN), Tesla (TSLA), Meta (META)
-
----
-
-## Architecture
 ```
-SEC EDGAR API
-      ↓
-10-K Filing (200,000+ words)
-      ↓
-Text Cleaning + Chunking (255 chunks)
-      ↓
-Gemini Embeddings → ChromaDB Vector DB
-      ↓
-Semantic Search (RAG)
-      ↓
-Agentic AI (4-step autonomous research)
-      ↓
-Buy/Hold/Sell Report → Streamlit Dashboard
+SEC EDGAR 10-K ──► ingest.py ──► data/*.json ──► rag.py ──► chroma_db/
+                                                     │
+                                  agent.py (4 steps) ◄┤
+                                                     ▼
+                                  reports/*.md   and   app.py (Streamlit)
 ```
 
----
+1. **Ingest** (`ingest.py`): gets each company's latest 10-K from the SEC submissions feed, strips HTML and hidden XBRL metadata, and splits the text into 1,000-character chunks with 150-character overlap.
+2. **Index and retrieve** (`rag.py`): embeds the chunks with Gemini (`gemini-embedding-001`), stores them in ChromaDB, and retrieves the most relevant chunks for a query. It also answers free-form questions.
+3. **Agent** (`agent.py`): runs three research steps (business overview, financial performance, risks), each with several searches, then writes a recommendation from those findings.
+4. **Dashboard** (`app.py`): choose a company, generate the report, read the source excerpts, download the report, or ask questions.
 
-## Features
+## Setup
 
-- **Automated Data Ingestion** — Fetches real 10-K filings directly from SEC EDGAR
-- **RAG Pipeline** — Semantically searches 255+ financial chunks using vector embeddings
-- **Agentic AI** — Autonomously runs 4 research steps without human intervention
-- **Financial Analysis** — Extracts revenue, net income, profit margins, growth rates
-- **Risk Assessment** — Identifies top investment risks from official filings
-- **Buy/Hold/Sell** — Professional investment recommendation with reasoning
-- **Streamlit Dashboard** — Interactive web UI with downloadable reports
+Requires Python 3.10 or newer.
 
----
-
-## Tech Stack
-
-| Component | Technology |
-|---|---|
-| Language | Python 3.10+ |
-| LLM | Google Gemini 2.5 Flash |
-| Embeddings | Gemini Embedding 001 |
-| Vector Database | ChromaDB |
-| Data Source | SEC EDGAR API |
-| Dashboard | Streamlit |
-| Environment | python-dotenv |
-
----
-
-## Getting Started
-
-### 1. Clone the repository
-```bash
-git clone https://github.com/yourusername/equity-research-assistant.git
-cd equity-research-assistant
-```
-
-### 2. Create virtual environment
 ```bash
 python -m venv venv
-venv\Scripts\activate        # Windows
-source venv/bin/activate     # Mac/Linux
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env              # then edit .env
 ```
 
-### 3. Install dependencies
+Edit `.env`:
+
+- `GEMINI_API_KEY`: from Google AI Studio.
+- `SEC_USER_AGENT`: your name and email. The SEC blocks requests without one.
+
+Check the key:
+
 ```bash
-pip install anthropic chromadb sentence-transformers requests beautifulsoup4 pdfplumber streamlit pandas python-dotenv google-genai
+python test_setup.py
 ```
 
-### 4. Set up API key
-Create a `.env` file in the project root:
-```
-GEMINI_API_KEY=your_gemini_api_key_here
-```
-Get your free API key at [aistudio.google.com](https://aistudio.google.com)
+## Run
 
-### 5. Run the dashboard
+Option A, command line:
+
+```bash
+python ingest.py              # download and chunk all six 10-Ks (about 1-2 minutes)
+python rag.py AAPL            # build the Apple index (can take a few minutes on the free tier)
+python rag.py AAPL "What are Apple's main risks?"
+python agent.py AAPL          # write reports/AAPL_report.md
+```
+
+Option B, dashboard:
+
 ```bash
 streamlit run app.py
 ```
 
-Open [http://localhost:8501](http://localhost:8501) in your browser.
+The dashboard downloads and indexes a company the first time you select it, so the first run takes longer.
 
----
+## Notes and limits
 
-## Project Structure
-```
-equity-research-assistant/
-│
-├── app.py                  # Streamlit dashboard (main UI)
-├── agent.py                # Agentic AI pipeline
-├── rag_pipeline.py         # RAG search + answer generation
-├── data_ingestion.py       # SEC EDGAR fetching + chunking
-├── .env                    # API keys (not uploaded to GitHub)
-├── .gitignore              # Files to exclude from GitHub
-├── README.md               # This file
-│
-├── chroma_db/              # Vector database (auto-created)
-└── AAPL_chunks.json        # Cached filing chunks (auto-created)
-```
+- **Free-tier rate limits.** Gemini's free tier limits requests per minute. The code retries with backoff, but a full six-company index can take a while.
+- **Text only.** The pipeline reads the 10-K text. It does not use market prices, earnings calls or analyst estimates.
+- **Financial tables.** Numbers in HTML tables are flattened into text, so some figures can be missed or split across chunks. Always check numbers against the filing.
+- **Not financial advice.** The recommendation is a learning exercise built from one document. It is not a trading signal.
 
----
+## Project files
 
-## Sample Output
-```
-╔══════════════════════════════════════════════════════════════╗
-║         EQUITY RESEARCH REPORT - AAPL                       ║
-║         AI-Powered Analysis | Source: SEC 10-K Filing        ║
-╚══════════════════════════════════════════════════════════════╝
-
-1. BUSINESS OVERVIEW
-Apple Inc. operates as a global technology company across
-Americas, Europe, Greater China, Japan, and Asia Pacific...
-
-2. FINANCIAL PERFORMANCE
-Net income grew 19.5% from $93,736M (2024) to $112,010M (2025).
-Operating income rose consistently at ~8% YoY...
-
-3. RISK ASSESSMENT
-Key risks: competitive pressure, cybersecurity threats,
-gross margin volatility...
-
-4. INVESTMENT RECOMMENDATION
-HOLD — Strong operational performance offset by competitive
-headwinds and margin uncertainty...
-```
-
----
-
-## Disclaimer
-
-This tool is built for **educational purposes only** as part of an MBA Business Analytics project. Reports are AI-generated from SEC filings and do not constitute financial advice. Always consult a qualified financial advisor before making investment decisions.
-
----
-
-
----
-
-## Acknowledgements
-
-- [SEC EDGAR](https://www.sec.gov/edgar) for providing free access to financial filings
-- [Google Gemini](https://aistudio.google.com) for LLM and embedding APIs
-- [ChromaDB](https://www.trychroma.com) for the vector database
+| File | Purpose |
+|---|---|
+| `config.py` | Companies, CIKs, chunk sizes, model names |
+| `ingest.py` | SEC download, cleaning, chunking |
+| `rag.py` | Embeddings, ChromaDB indexing, retrieval, Q&A |
+| `agent.py` | Four-step research agent and report writer |
+| `app.py` | Streamlit dashboard |
+| `test_setup.py` | Checks the Gemini key |
+| `requirements.txt` | Python dependencies |
+| `.env.example` | Template for your keys |
