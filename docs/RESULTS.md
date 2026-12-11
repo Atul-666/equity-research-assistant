@@ -13,6 +13,8 @@ This page records the first runs of the deployed app, what each one produced, an
 | MSFT (Microsoft) | Generate report | Business overview, financials, risks, Buy | Ran end to end; see note on net income |
 | MSFT (Microsoft) | Ask: "what are the main risk factors?" | Grouped list of risks with excerpts | Ran end to end |
 | MSFT (Microsoft) | Download .md | Saved as `examples/MSFT_report_sample.md` | Downloaded |
+| AAPL (Apple) | Second report | Saved as `examples/AAPL_report_sample.md`. Rating is Buy, not Hold | Downloaded |
+| GOOGL (Alphabet) | Report | Saved as `examples/GOOGL_report_sample.md`. Rating is Buy | Downloaded |
 
 ## Figures reported by the app (not yet checked against the filings)
 
@@ -32,8 +34,16 @@ The growth percentages match the figures given. The figures themselves still nee
 ## Issues found
 
 - **Inconsistent retrieval.** The first Microsoft run said net income "was not found," but a later run reported $133,749M. The same question can return different results, so every figure needs checking.
+- **Ratings change between runs.** Apple got Hold in the first run and Buy in a later run, from similar figures. Treat the rating as unstable.
+- **Two net income figures are close.** Alphabet's FY2025 net income in its report is $132,170M, and Apple's FY2026 net income is $132,175M. That could be coincidence, but it's worth checking on sec.gov.
 - **Ratings use text only.** The Buy and Hold ratings come from the filing text. There is no valuation, share price, or cash flow analysis behind them.
 - **Q&A answers can be broader than the filing.** The risk list for Microsoft includes items like climate and hardware demand. Check each one against the risk factors section.
+
+## Alphabet (GOOGL), from the sample report
+
+- Revenue: $402,836M for FY2025, +15%
+- Net income: $132,170M for FY2025, +32% (prior year $100,118M)
+- Recommendation: Buy
 
 ## Next steps
 
