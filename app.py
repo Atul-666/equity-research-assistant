@@ -1,12 +1,10 @@
 """Streamlit dashboard. Run with: streamlit run app.py"""
-from pathlib import Path
-
 import streamlit as st
 
 from agent import DISCLAIMER, TITLES, render_markdown, run_agent
-from config import COMPANIES, DATA_DIR
+from config import COMPANIES
 from ingest import ingest_company
-from rag import ask, index_company
+from rag import QuotaExhausted, ask, index_company, index_path
 
 st.set_page_config(page_title="AI Equity Research Assistant", page_icon="📈", layout="wide")
 st.title("AI Equity Research Assistant")
@@ -14,11 +12,11 @@ st.caption("Reports and answers are generated from SEC 10-K filings using RAG an
 
 
 def ensure_ready(ticker, status):
-    """Download, chunk and index a company's 10-K if it is not ready yet."""
-    if not (Path(DATA_DIR) / f"{ticker}_chunks.json").exists():
-        status.write(f"Downloading the latest 10-K for {ticker} from SEC EDGAR...")
+    """Load the saved index. Only downloads and embeds if no index is saved yet."""
+    if not index_path(ticker).exists():
+        status.write(f"No saved index for {ticker}. Downloading and indexing the 10-K...")
         ingest_company(ticker)
-    status.write("Indexing filing into the vector database...")
+    status.write("Loading the filing index...")
     index_company(ticker)
 
 
@@ -37,6 +35,10 @@ with tab_report:
                 ensure_ready(ticker, status)
                 report = run_agent(ticker, progress=status.write)
                 status.update(label="Report ready", state="complete")
+            except QuotaExhausted as err:
+                status.update(label="Daily Gemini quota used up", state="error")
+                st.error(str(err))
+                st.stop()
             except Exception as err:
                 status.update(label="Something went wrong", state="error")
                 st.error(str(err))
@@ -67,6 +69,9 @@ with tab_ask:
             try:
                 ensure_ready(ticker, st)
                 answer, excerpts = ask(ticker, question)
+            except QuotaExhausted as err:
+                st.error(str(err))
+                st.stop()
             except Exception as err:
                 st.error(str(err))
                 st.stop()

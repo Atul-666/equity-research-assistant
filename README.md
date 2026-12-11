@@ -79,3 +79,11 @@ The dashboard downloads and indexes a company the first time you select it, so t
 | `test_setup.py` | Checks the Gemini key |
 | `requirements.txt` | Python dependencies |
 | `.env.example` | Template for your keys |
+
+## Saved indexes and the Gemini quota
+
+Embedding a filing costs Gemini quota, so each company's index is saved as a JSON file in `index/`. The deployed app loads these files and makes no embedding calls until you ask a question or generate a report.
+
+To build the indexes once, run `python build_index.py` and commit the `index/` folder. Each company needs its filing downloaded and embedded, so run this when your quota has reset. Build one or two companies at a time if the quota is limited.
+
+If the daily Gemini quota runs out, the app shows a message and stops. Wait for the quota to reset, or enable billing in Google AI Studio.

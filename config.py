@@ -14,8 +14,9 @@ CHUNK_SIZE = 1000       # characters per chunk
 CHUNK_OVERLAP = 150     # characters shared between neighbouring chunks
 
 EMBED_MODEL = "gemini-embedding-001"
+EMBED_DIM = 768         # smaller vectors = smaller index files
 CHAT_MODEL = "gemini-2.5-flash"
 
-DATA_DIR = "data"           # cleaned, chunked filings (JSON)
-CHROMA_DIR = "chroma_db"    # vector database
-REPORT_DIR = "reports"      # saved analyst reports
+DATA_DIR = "data"       # raw cleaned chunks (not committed)
+INDEX_DIR = "index"     # prebuilt vector indexes (committed, so no re-embedding)
+REPORT_DIR = "reports"  # saved analyst reports
