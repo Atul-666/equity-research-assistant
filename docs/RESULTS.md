@@ -45,6 +45,21 @@ The growth percentages match the figures given. The figures themselves still nee
 - Net income: $132,170M for FY2025, +32% (prior year $100,118M)
 - Recommendation: Buy
 
+## Amazon (AMZN) and Tesla (TSLA), from the sample reports
+
+Generated 2026-12-31. Saved as `examples/AMZN_report_sample.md` and `examples/TSLA_report_sample.md`.
+Figures are as reported by the app and not yet checked against the filings. Growth rates match the figures given.
+
+| Item (FY2025) | Amazon | Tesla |
+|---|---|---|
+| Revenue / net sales | $716,924M, +12% | $94,827M, -2.9% |
+| Net income | $77,670M, +31% (rate calculated here; the report did not give it) | $3,855M, -46.1% |
+| Recommendation | Buy | Sell (the report also mentions Hold) |
+
+The Tesla rating is hedged: it says Sell, or Hold depending on AI and Robotaxi optimism.
+
+Reports are now saved for five of the six companies. Meta is the one left.
+
 ## Next steps
 
 - Check the headline figures for Apple and Microsoft on sec.gov.
